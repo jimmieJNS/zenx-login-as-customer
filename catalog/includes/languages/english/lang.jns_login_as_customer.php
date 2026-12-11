@@ -1,0 +1,6 @@
+<?php
+return [
+    'NAVBAR_TITLE' => 'Login as Customer',
+    'HEADING_TITLE' => 'Login as Customer',
+    'TEXT_JNS_LOGIN_AS_CUSTOMER_INVALID' => 'This admin login link is invalid, expired, or has already been used.',
+];
