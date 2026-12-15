@@ -67,16 +67,18 @@ class zcObserverJnsLoginAsCustomer extends base
                 . ' · admin ' . (string)($data['admin_name'] ?? '')
                 . ' · expires ' . date('g:i A', (int)($data['expires_at'] ?? time()));
             $action = zen_href_link(FILENAME_JNS_LOGIN_AS_CUSTOMER, '', 'SSL');
-            $exit = '<form method="post" action="' . htmlspecialchars($action, ENT_QUOTES, 'UTF-8')
+            $exit = '<form method="post" action="' . $action
                 . '" style="display:inline;margin-left:12px">'
                 . '<input type="hidden" name="action" value="end">'
+                . '<input type="hidden" name="securityToken" value="'
+                . htmlspecialchars((string)($_SESSION['securityToken'] ?? ''), ENT_QUOTES, 'UTF-8') . '">'
                 . '<input type="hidden" name="exit_token" value="'
                 . htmlspecialchars((string)($data['exit_token'] ?? ''), ENT_QUOTES, 'UTF-8') . '">'
                 . '<button type="submit" style="background:#fff;color:#7a1f1f;border:0;border-radius:4px;'
                 . 'padding:4px 10px;font-weight:700;cursor:pointer">Exit customer session</button></form>';
         } else {
             $label = 'Admin Place Order session (core EMP login)';
-            $exit = '<a href="' . htmlspecialchars(zen_href_link(FILENAME_LOGOFF, '', 'SSL'), ENT_QUOTES, 'UTF-8')
+            $exit = '<a href="' . zen_href_link(FILENAME_LOGOFF, '', 'SSL')
                 . '" style="display:inline-block;margin-left:12px;background:#fff;color:#7a1f1f;'
                 . 'border-radius:4px;padding:4px 10px;font-weight:700;text-decoration:none">Exit customer session</a>';
         }

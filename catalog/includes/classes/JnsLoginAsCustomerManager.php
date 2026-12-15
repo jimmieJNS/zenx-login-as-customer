@@ -25,6 +25,15 @@ class JnsLoginAsCustomerManager
     public static function ensureSchema(): void
     {
         global $db;
+        // Adopt an unprefixed audit table left by a pre-fix build.
+        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
+        if ($prefix !== '') {
+            $prefixed = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', self::table()) . "'");
+            if ($prefixed->EOF) {
+                $legacy = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', self::TABLE) . "'");
+                if (!$legacy->EOF) $db->Execute("RENAME TABLE `" . self::TABLE . "` TO `" . self::table() . "`");
+            }
+        }
         $db->Execute("CREATE TABLE IF NOT EXISTS " . self::table() . " (
             id int(11) NOT NULL AUTO_INCREMENT,
             token_hash char(64) NOT NULL,
@@ -182,8 +191,8 @@ class JnsLoginAsCustomerManager
             . (int)$admin['admin_id'] . ", '" . zen_db_input((string)$admin['admin_name']) . "', "
             . (int)$customer['customers_id'] . ", '"
             . zen_db_input((string)$customer['customers_email_address']) . "', '"
-            . zen_db_input(substr(trim($reason), 0, 255)) . "', 'created', NOW(),"
-            . " DATE_ADD(NOW(), INTERVAL " . self::tokenMinutes() . " MINUTE), '"
+            . zen_db_input(substr(trim($reason), 0, 255)) . "', 'created', UTC_TIMESTAMP(),"
+            . " DATE_ADD(UTC_TIMESTAMP(), INTERVAL " . self::tokenMinutes() . " MINUTE), '"
             . zen_db_input(substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)) . "', '"
             . zen_db_input(substr((string)($_SERVER['HTTP_USER_AGENT'] ?? ''), 0, 255)) . "')");
         return [$token, (int)$db->Insert_ID()];
@@ -200,9 +209,9 @@ class JnsLoginAsCustomerManager
         if (!self::enabled()) return ['error' => 'Login as Customer is disabled.'];
         if (!preg_match('/^[a-f0-9]{64}$/', $token)) return ['error' => 'Invalid login token.'];
         $hash = hash('sha256', $token);
-        // Expiry is judged by the database clock that stamped expires_at,
-        // so PHP/DB timezone differences cannot false-expire a fresh token.
-        $r = $db->Execute("SELECT *, (expires_at > NOW()) AS token_not_expired FROM " . self::table()
+        // Admin and catalog DB sessions use different time zones on this
+        // install, so all audit timestamps use UTC_TIMESTAMP() consistently.
+        $r = $db->Execute("SELECT *, (expires_at > UTC_TIMESTAMP()) AS token_not_expired FROM " . self::table()
             . " WHERE token_hash = '" . $hash . "' LIMIT 1");
         if ($r->EOF) return ['error' => 'Invalid login token.'];
         $audit = $r->fields;
@@ -211,7 +220,7 @@ class JnsLoginAsCustomerManager
         }
         if (empty($audit['token_not_expired'])) {
             $db->Execute("UPDATE " . self::table()
-                . " SET status = 'expired', ended_at = NOW(), end_reason = 'token_expired'"
+                . " SET status = 'expired', ended_at = UTC_TIMESTAMP(), end_reason = 'token_expired'"
                 . " WHERE id = " . (int)$audit['id'] . " AND status = 'created'");
             return ['error' => 'This login link has expired. Create a new one in admin.'];
         }
@@ -219,14 +228,14 @@ class JnsLoginAsCustomerManager
         $block = self::customerBlockReason($customer);
         if ($block !== '') {
             $db->Execute("UPDATE " . self::table()
-                . " SET status = 'failed', ended_at = NOW(), end_reason = '"
+                . " SET status = 'failed', ended_at = UTC_TIMESTAMP(), end_reason = '"
                 . zen_db_input(substr($block, 0, 64)) . "' WHERE id = " . (int)$audit['id']
                 . " AND status = 'created'");
             return ['error' => $block];
         }
         // Atomic single-use claim.
         $db->Execute("UPDATE " . self::table()
-            . " SET status = 'started', started_at = NOW(), customer_ip = '"
+            . " SET status = 'started', started_at = UTC_TIMESTAMP(), customer_ip = '"
             . zen_db_input(substr((string)($_SERVER['REMOTE_ADDR'] ?? ''), 0, 45)) . "'"
             . " WHERE id = " . (int)$audit['id'] . " AND status = 'created'");
         if (method_exists($db, 'affectedRows') && (int)$db->affectedRows() !== 1) {
@@ -243,7 +252,7 @@ class JnsLoginAsCustomerManager
         self::ensureSchema();
         $status = in_array($status, ['ended', 'expired', 'revoked', 'failed'], true) ? $status : 'ended';
         $db->Execute("UPDATE " . self::table() . " SET status = '" . $status
-            . "', ended_at = NOW(), end_reason = '" . zen_db_input(substr($endReason, 0, 64)) . "'"
+            . "', ended_at = UTC_TIMESTAMP(), end_reason = '" . zen_db_input(substr($endReason, 0, 64)) . "'"
             . " WHERE id = " . $auditId . " AND status IN ('created', 'started')");
     }
 

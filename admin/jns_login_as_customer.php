@@ -8,11 +8,21 @@ JnsLoginAsCustomerManager::ensureSchema();
 function jns_lac_e($s) { return htmlspecialchars((string)$s, ENT_QUOTES, 'UTF-8'); }
 function jns_lac_save($key, $value) {
     global $db;
+    // Keep the key in whatever group the installer used (never assume 904).
+    $groupId = 0;
+    $existing = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION
+        . " WHERE configuration_key = '" . zen_db_input($key) . "' LIMIT 1");
+    if (!$existing->EOF) $groupId = (int)$existing->fields['configuration_group_id'];
+    if ($groupId <= 0) {
+        $group = $db->Execute("SELECT configuration_group_id FROM " . TABLE_CONFIGURATION_GROUP
+            . " WHERE configuration_group_title = 'zenX Login as Customer' LIMIT 1");
+        if (!$group->EOF) $groupId = (int)$group->fields['configuration_group_id'];
+    }
     $db->Execute("INSERT INTO " . TABLE_CONFIGURATION
         . " (configuration_title, configuration_key, configuration_value, configuration_description,"
         . " configuration_group_id, sort_order, date_added) VALUES ('" . zen_db_input($key) . "','"
         . zen_db_input($key) . "','" . zen_db_input($value)
-        . "','Managed on Customers > Login as Customer.',904,10,NOW())"
+        . "','Managed on Customers > Login as Customer.'," . $groupId . ",10,NOW())"
         . " ON DUPLICATE KEY UPDATE configuration_value=VALUES(configuration_value), last_modified=NOW()");
 }
 function jns_lac_check_token() {

@@ -21,7 +21,7 @@ class zcObserverJnsLoginAsCustomer extends base
         $contents[] = [
             'align' => 'text-center',
             'text' => '<a class="btn btn-primary" href="'
-                . htmlspecialchars(zen_href_link(FILENAME_JNS_LOGIN_AS_CUSTOMER, 'cID=' . $customersId), ENT_QUOTES, 'UTF-8')
+                . zen_href_link(FILENAME_JNS_LOGIN_AS_CUSTOMER, 'cID=' . $customersId)
                 . '">Login as Customer</a>',
         ];
     }
