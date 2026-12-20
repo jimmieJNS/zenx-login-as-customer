@@ -13,9 +13,9 @@
  * - The storefront session is time-boxed, visibly bannered, and carries
  *   emp_admin_id so orders placed in the session are attributed to the admin.
  */
-class JnsLoginAsCustomerManager
+class ZenxLoginAsCustomerManager
 {
-    public const TABLE = 'jns_login_as_customer_audit';
+    public const TABLE = 'zenx_login_as_customer_audit';
 
     public static function table(): string
     {
@@ -25,15 +25,6 @@ class JnsLoginAsCustomerManager
     public static function ensureSchema(): void
     {
         global $db;
-        // Adopt an unprefixed audit table left by a pre-fix build.
-        $prefix = defined('DB_PREFIX') ? DB_PREFIX : '';
-        if ($prefix !== '') {
-            $prefixed = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', self::table()) . "'");
-            if ($prefixed->EOF) {
-                $legacy = $db->Execute("SHOW TABLES LIKE '" . str_replace('_', '\\_', self::TABLE) . "'");
-                if (!$legacy->EOF) $db->Execute("RENAME TABLE `" . self::TABLE . "` TO `" . self::table() . "`");
-            }
-        }
         $db->Execute("CREATE TABLE IF NOT EXISTS " . self::table() . " (
             id int(11) NOT NULL AUTO_INCREMENT,
             token_hash char(64) NOT NULL,
@@ -118,24 +109,12 @@ class JnsLoginAsCustomerManager
         ];
     }
 
-    /** The COWOA (Checkout Without Account) column only exists when that plugin is installed. */
-    public static function hasCowoaColumn(): bool
-    {
-        global $db;
-        static $has = null;
-        if ($has === null) {
-            $has = $db->Execute("SHOW COLUMNS FROM " . TABLE_CUSTOMERS . " LIKE 'COWOA_account'")->RecordCount() > 0;
-        }
-        return $has;
-    }
-
     public static function customer(int $customersId): ?array
     {
         global $db;
         if ($customersId <= 0) return null;
-        $cowoa = self::hasCowoaColumn() ? 'COWOA_account' : '0 AS COWOA_account';
         $r = $db->Execute("SELECT customers_id, customers_firstname, customers_lastname,"
-            . " customers_email_address, customers_authorization, activation_required, " . $cowoa
+            . " customers_email_address, customers_authorization, activation_required, COWOA_account"
             . " FROM " . TABLE_CUSTOMERS . " WHERE customers_id = " . $customersId . " LIMIT 1");
         if ($r->EOF) return null;
         return $r->fields;
@@ -145,7 +124,7 @@ class JnsLoginAsCustomerManager
     {
         if ($customer === null) return 'Customer not found.';
         if (trim((string)$customer['customers_email_address']) === '') return 'Guest/checkout-only account cannot be impersonated.';
-        if (!empty($customer['COWOA_account'] ?? 0)) return 'Guest/checkout-only account cannot be impersonated.';
+        if (!empty($customer['COWOA_account'])) return 'Guest/checkout-only account cannot be impersonated.';
         if ((int)$customer['customers_authorization'] === 4) return 'Account is banned.';
         if (!empty($customer['activation_required'])) return 'Account activation is still required.';
         return '';
@@ -155,8 +134,7 @@ class JnsLoginAsCustomerManager
     {
         global $db;
         $limit = max(1, min(100, $limit));
-        $where = "customers_email_address <> ''";
-        if (self::hasCowoaColumn()) $where .= " AND COWOA_account = 0";
+        $where = "customers_email_address <> '' AND COWOA_account = 0";
         $q = trim($q);
         if ($q !== '') {
             if (ctype_digit($q)) {
@@ -168,9 +146,8 @@ class JnsLoginAsCustomerManager
                     . " OR customers_email_address LIKE '" . $like . "')";
             }
         }
-        $cowoa = self::hasCowoaColumn() ? 'COWOA_account' : '0 AS COWOA_account';
         $r = $db->Execute("SELECT customers_id, customers_firstname, customers_lastname,"
-            . " customers_email_address, customers_authorization, activation_required, " . $cowoa
+            . " customers_email_address, customers_authorization, activation_required, COWOA_account"
             . " FROM " . TABLE_CUSTOMERS . " WHERE " . $where
             . " ORDER BY customers_lastname, customers_firstname, customers_id LIMIT " . $limit);
         $rows = [];
@@ -268,3 +245,6 @@ class JnsLoginAsCustomerManager
         return $rows;
     }
 }
+
+// Legacy class alias for cross-plugin/template references (dual-read).
+if (!class_exists('JnsLoginAsCustomerManager', false)) class_alias('ZenxLoginAsCustomerManager', 'JnsLoginAsCustomerManager');

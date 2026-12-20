@@ -2,7 +2,7 @@
 /** Replaces the core Place Order button on Customers detail with zenX Login as Customer. */
 if (!defined('IS_ADMIN_FLAG')) { die('Illegal Access'); }
 
-class zcObserverJnsLoginAsCustomer extends base
+class zcObserverZenxLoginAsCustomer extends base
 {
     public function __construct()
     {
@@ -12,16 +12,16 @@ class zcObserverJnsLoginAsCustomer extends base
     public function update(&$class, $eventID, $cInfo, &$contents, &$placeOrderOverride)
     {
         if ($eventID !== 'NOTIFY_ADMIN_CUSTOMERS_PLACE_ORDER_BUTTON') return;
-        require_once dirname(__DIR__, 4) . '/catalog/includes/classes/JnsLoginAsCustomerManager.php';
-        if (!JnsLoginAsCustomerManager::enabled()) return;
-        if (JnsLoginAsCustomerManager::currentAdmin() === null) return;
+        require_once dirname(__DIR__, 4) . '/catalog/includes/classes/ZenxLoginAsCustomerManager.php';
+        if (!ZenxLoginAsCustomerManager::enabled()) return;
+        if (ZenxLoginAsCustomerManager::currentAdmin() === null) return;
         $customersId = isset($cInfo->customers_id) ? (int)$cInfo->customers_id : 0;
         if ($customersId <= 0) return;
         $placeOrderOverride = true;
         $contents[] = [
             'align' => 'text-center',
             'text' => '<a class="btn btn-primary" href="'
-                . zen_href_link(FILENAME_JNS_LOGIN_AS_CUSTOMER, 'cID=' . $customersId)
+                . zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER, 'cID=' . $customersId)
                 . '">Login as Customer</a>',
         ];
     }
