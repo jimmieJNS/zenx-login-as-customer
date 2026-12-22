@@ -50,11 +50,11 @@ if ($_SERVER['REQUEST_METHOD'] === 'POST') {
         zenx_lac_save('JNS_LOGIN_AS_CUSTOMER_BLOCK_SENSITIVE', !empty($_POST['block_sensitive']) ? '1' : '0');
         $db->Execute("DELETE FROM " . TABLE_DB_CACHE);
         $messageStack->add_session('Login as Customer settings saved.', 'success');
-        zen_redirect(zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER));
+        zen_redirect(zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER) . '#settings');
     } elseif ($action === 'revoke') {
         ZenxLoginAsCustomerManager::endAudit((int)($_POST['audit_id'] ?? 0), 'revoked', 'admin_revoked');
         $messageStack->add_session('Login token revoked.', 'success');
-        zen_redirect(zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER));
+        zen_redirect(zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER) . '#audit-log');
     } elseif ($action === 'launch') {
         if (!ZenxLoginAsCustomerManager::enabled()) {
             $messageStack->add_session('Login as Customer is disabled.', 'error');
@@ -97,6 +97,34 @@ $catalogUrl = rtrim((string)HTTP_SERVER, '/') . '/' . ltrim((string)DIR_WS_CATAL
 <meta charset="<?php echo CHARSET; ?>">
 <title>Login as Customer</title>
 <?php require DIR_WS_INCLUDES . 'admin_html_head.php'; ?>
+<style>
+.zenx-lac-tabs{position:sticky;top:0;z-index:30;display:flex;flex-wrap:wrap;gap:6px;padding:10px 0;margin:14px 0;background:inherit}
+.zenx-lac-tab{appearance:none;border:1px solid #337ab7;background:#fff;color:#23527c;border-radius:999px;padding:8px 18px;font-weight:600;cursor:pointer}
+.zenx-lac-tab:hover{background:#eaf2fb}.zenx-lac-tab.active{background:#337ab7;color:#fff}
+.zenx-lac-pane{display:none}.zenx-lac-pane.active{display:block}
+.zenx-lac-toolbar{position:sticky;top:52px;z-index:25;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px;border:1px solid #ddd;border-radius:8px;margin-bottom:14px;background:#f7f7f7}
+.zenx-lac-row{display:grid;grid-template-columns:minmax(220px,1fr) minmax(240px,1.4fr);gap:8px 24px;align-items:center;padding:12px 0;border-bottom:1px solid #e5e5e5}
+.zenx-lac-row label{margin:0}.zenx-lac-help{display:block;font-weight:400;color:#666;margin-top:3px}
+.zenx-lac-section{border:1px solid #ddd;border-radius:8px;padding:6px 18px 14px;margin-bottom:16px}
+.zenx-lac-section>summary{cursor:pointer;font-size:18px;font-weight:600;padding:12px 0}
+.zenx-lac-savebar{position:sticky;bottom:0;z-index:25;display:flex;gap:12px;align-items:center;padding:12px 0;background:inherit}
+.zenx-lac-unsaved{display:none;color:#8a6d3b;font-weight:600}.zenx-lac-unsaved.show{display:inline}
+.zenx-lac-badge{display:inline-block;border-radius:999px;padding:2px 10px;font-weight:600;background:#eaf2fb;color:#23527c}
+.zenx-lac-badge.ok{background:#dff0d8;color:#2d662d}.zenx-lac-badge.bad{background:#f2dede;color:#8b2e2e}
+@media(max-width:700px){.zenx-lac-row{grid-template-columns:1fr}}
+@media(prefers-color-scheme:dark){
+ .zenx-lac-tab{background:#2b3440;color:#cfe3f7;border-color:#5b8dc0}.zenx-lac-tab:hover{background:#364454}.zenx-lac-tab.active{background:#2f6fb3;color:#fff}
+ .zenx-lac-toolbar{background:#232b35;border-color:#44515f}.zenx-lac-section{border-color:#44515f}.zenx-lac-row{border-color:#3a4653}.zenx-lac-help{color:#aeb9c4}
+ .zenx-lac-badge{background:#2b3440;color:#cfe3f7}.zenx-lac-badge.ok{background:#24402a;color:#b7e1b7}.zenx-lac-badge.bad{background:#4a2b2b;color:#f0c0c0}.zenx-lac-unsaved{color:#f0c36d}
+}
+html[data-theme="dark"] .zenx-lac-tab,body.dark .zenx-lac-tab{background:#2b3440;color:#cfe3f7;border-color:#5b8dc0}
+html[data-theme="dark"] .zenx-lac-tab.active,body.dark .zenx-lac-tab.active{background:#2f6fb3;color:#fff}
+html[data-theme="dark"] .zenx-lac-toolbar,body.dark .zenx-lac-toolbar{background:#232b35;border-color:#44515f}
+html[data-theme="dark"] .zenx-lac-section,body.dark .zenx-lac-section{border-color:#44515f}
+html[data-theme="dark"] .zenx-lac-row,body.dark .zenx-lac-row{border-color:#3a4653}
+html[data-theme="dark"] .zenx-lac-help,body.dark .zenx-lac-help{color:#aeb9c4}
+</style>
+
 </head>
 <body>
 <?php require DIR_WS_INCLUDES . 'header.php'; ?>
@@ -125,6 +153,12 @@ The one-time token expires in <?php echo ZenxLoginAsCustomerManager::tokenMinute
 <p style="margin-top:12px"><a href="<?php echo zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER); ?>">&larr; Back to Login as Customer</a></p>
 </div></div>
 <?php } else { ?>
+<nav class="zenx-lac-tabs" role="tablist" aria-label="Login as Customer sections">
+<button type="button" class="zenx-lac-tab" role="tab" data-lac-tab="launch">Launch</button>
+<button type="button" class="zenx-lac-tab" role="tab" data-lac-tab="settings">Settings</button>
+<button type="button" class="zenx-lac-tab" role="tab" data-lac-tab="audit-log">Audit Log</button>
+</nav>
+<section class="zenx-lac-pane" id="launch" role="tabpanel">
 
 <?php if ($selected !== null) { $block = ZenxLoginAsCustomerManager::customerBlockReason($selected); ?>
 <div class="panel panel-primary"><div class="panel-body">
@@ -163,37 +197,38 @@ Login as this customer</button>
 <tr><td><?php echo (int)$c['customers_id']; ?></td>
 <td><?php echo zenx_lac_e(trim($c['customers_firstname'] . ' ' . $c['customers_lastname'])); ?></td>
 <td><?php echo zenx_lac_e($c['customers_email_address']); ?></td>
-<td><?php echo $block === '' ? 'OK' : zenx_lac_e($block); ?></td>
+<td><?php echo $block === '' ? '<span class="zenx-lac-badge ok">OK</span>' : '<span class="zenx-lac-badge bad">' . zenx_lac_e($block) . '</span>'; ?></td>
 <td><?php if ($block === '') { ?><a class="btn btn-primary btn-xs" href="<?php
  echo zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER, 'cID=' . (int)$c['customers_id']); ?>">Login as Customer</a><?php } ?></td></tr>
 <?php } ?>
 </tbody></table>
 </div></div>
 
-<div class="panel panel-default"><div class="panel-body">
+</section>
+<section class="zenx-lac-pane" id="settings" role="tabpanel">
+<div class="zenx-lac-toolbar"><input type="search" class="form-control" id="zenx-lac-settings-search" placeholder="Search settings" style="max-width:320px"><button type="button" class="btn btn-default" id="zenx-lac-expand">Expand all</button><button type="button" class="btn btn-default" id="zenx-lac-collapse">Collapse all</button></div>
 <h2>Settings</h2>
 <form method="post" action="<?php echo zen_href_link(FILENAME_ZENX_LOGIN_AS_CUSTOMER); ?>">
 <input type="hidden" name="securityToken" value="<?php echo $token; ?>">
 <input type="hidden" name="zenx_lac_action" value="settings">
-<label style="display:block"><input type="checkbox" name="enabled" value="1"<?php echo ZenxLoginAsCustomerManager::enabled() ? ' checked' : ''; ?>> Enable Login as Customer</label>
-<label style="display:block"><input type="checkbox" name="require_reason" value="1"<?php echo ZenxLoginAsCustomerManager::requireReason() ? ' checked' : ''; ?>> Require a reason</label>
-<label style="display:block"><input type="checkbox" name="block_sensitive" value="1"<?php echo ZenxLoginAsCustomerManager::blockSensitive() ? ' checked' : ''; ?>> Block password/account-detail changes while impersonating</label>
-<div class="form-group"><label>Allowed admin profile IDs (comma list)</label>
-<input type="text" class="form-control" name="allowed_profiles" style="max-width:220px"
- value="<?php echo zenx_lac_e(implode(',', ZenxLoginAsCustomerManager::allowedProfileIds())); ?>"></div>
-<div class="form-group"><label>One-time token lifetime (minutes)</label>
-<input type="number" class="form-control" name="token_minutes" min="1" max="30" style="max-width:140px"
- value="<?php echo ZenxLoginAsCustomerManager::tokenMinutes(); ?>"></div>
-<div class="form-group"><label>Customer session limit (minutes)</label>
-<input type="number" class="form-control" name="session_minutes" min="5" max="480" style="max-width:140px"
- value="<?php echo ZenxLoginAsCustomerManager::sessionMinutes(); ?>"></div>
-<button type="submit" class="btn btn-primary">Save Settings</button>
+<details class="zenx-lac-section" open><summary>Access</summary>
+<div class="zenx-lac-row" data-search="enable login as customer"><label>Enable Login as Customer<span class="zenx-lac-help">Allow allow-listed admins to launch customer sessions.</span></label><div><input type="checkbox" name="enabled" value="1"<?php echo ZenxLoginAsCustomerManager::enabled() ? ' checked' : ''; ?>></div></div>
+<div class="zenx-lac-row" data-search="allowed admin profile ids"><label>Allowed admin profile IDs<span class="zenx-lac-help">Comma list. Granting the admin page alone is not enough.</span></label><div><input type="text" class="form-control" name="allowed_profiles" style="max-width:220px" value="<?php echo zenx_lac_e(implode(',', ZenxLoginAsCustomerManager::allowedProfileIds())); ?>"></div></div>
+</details>
+<details class="zenx-lac-section" open><summary>Session</summary>
+<div class="zenx-lac-row" data-search="require reason audit"><label>Require a reason<span class="zenx-lac-help">Reason is stored in the audit log.</span></label><div><input type="checkbox" name="require_reason" value="1"<?php echo ZenxLoginAsCustomerManager::requireReason() ? ' checked' : ''; ?>></div></div>
+<div class="zenx-lac-row" data-search="block password account detail changes"><label>Block sensitive changes<span class="zenx-lac-help">Block password/account-detail changes while impersonating.</span></label><div><input type="checkbox" name="block_sensitive" value="1"<?php echo ZenxLoginAsCustomerManager::blockSensitive() ? ' checked' : ''; ?>></div></div>
+<div class="zenx-lac-row" data-search="one-time token lifetime minutes"><label>One-time token lifetime (minutes)<span class="zenx-lac-help">How long the launch token stays valid.</span></label><div><input type="number" class="form-control" name="token_minutes" min="1" max="30" style="max-width:140px" value="<?php echo ZenxLoginAsCustomerManager::tokenMinutes(); ?>"></div></div>
+<div class="zenx-lac-row" data-search="customer session limit minutes"><label>Customer session limit (minutes)<span class="zenx-lac-help">Storefront session is bannered and time-boxed.</span></label><div><input type="number" class="form-control" name="session_minutes" min="5" max="480" style="max-width:140px" value="<?php echo ZenxLoginAsCustomerManager::sessionMinutes(); ?>"></div></div></details>
+<div class="zenx-lac-savebar"><button type="submit" class="btn btn-primary">Save Settings</button><span class="zenx-lac-unsaved" id="zenx-lac-unsaved">Unsaved changes</span></div>
 </form>
 <p class="help-block" style="margin-top:12px">Core EMP settings are separate: the core
 admin-password-as-customer-password path is governed by EMP_LOGIN_ADMIN_ID /
 EMP_LOGIN_ADMIN_PROFILE_ID. Disable those if this module should be the only path.</p>
-</div></div>
+</section>
 
+<section class="zenx-lac-pane" id="audit-log" role="tabpanel">
+<div class="zenx-lac-toolbar"><input type="search" class="form-control" id="zenx-lac-audit-search" placeholder="Search audit log" style="max-width:320px"><span class="zenx-lac-badge"><?php echo count($audit); ?> shown</span></div>
 <h2>Audit log</h2>
 <?php if ($audit === []) { ?><p>No Login as Customer sessions yet.</p><?php } else { ?>
 <table class="table table-striped">
@@ -201,7 +236,7 @@ EMP_LOGIN_ADMIN_PROFILE_ID. Disable those if this module should be the only path
 <th>Created</th><th>Started</th><th>Ended</th><th>IPs</th><th></th></tr></thead>
 <tbody>
 <?php foreach ($audit as $row) { ?>
-<tr><td><?php echo (int)$row['id']; ?></td><td><?php echo zenx_lac_e($row['status']); ?></td>
+<tr class="zenx-lac-audit-row"><td><?php echo (int)$row['id']; ?></td><td><span class="zenx-lac-badge"><?php echo zenx_lac_e($row['status']); ?></span></td>
 <td><?php echo zenx_lac_e($row['admin_name']); ?> (#<?php echo (int)$row['admin_id']; ?>)</td>
 <td><?php echo zenx_lac_e($row['customer_email']); ?> (#<?php echo (int)$row['customers_id']; ?>)</td>
 <td><?php echo zenx_lac_e($row['reason']); ?></td>
@@ -219,8 +254,38 @@ EMP_LOGIN_ADMIN_PROFILE_ID. Disable those if this module should be the only path
 <?php } ?>
 </tbody></table>
 <?php } ?>
+</section>
 <?php } ?>
 </div>
 <?php require DIR_WS_INCLUDES . 'footer.php'; ?>
+<script>
+(function(){
+ var tabs=[].slice.call(document.querySelectorAll('.zenx-lac-tab'));
+ var panes=[].slice.call(document.querySelectorAll('.zenx-lac-pane'));
+ function show(id){ if(!document.getElementById(id)) id='launch';
+  tabs.forEach(function(t){var on=t.getAttribute('data-lac-tab')===id;t.classList.toggle('active',on);t.setAttribute('aria-selected',on?'true':'false');});
+  panes.forEach(function(p){p.classList.toggle('active',p.id===id);});
+  if(location.hash!=='#'+id) history.replaceState(null,'','#'+id);
+ }
+ tabs.forEach(function(t){t.addEventListener('click',function(){show(t.getAttribute('data-lac-tab'));});});
+ show((location.hash||'#launch').slice(1));
+ window.addEventListener('hashchange',function(){show((location.hash||'#launch').slice(1));});
+ var ss=document.getElementById('zenx-lac-settings-search');
+ if(ss) ss.addEventListener('input',function(){var q=ss.value.toLowerCase();
+  document.querySelectorAll('.zenx-lac-row[data-search]').forEach(function(r){r.style.display=r.getAttribute('data-search').indexOf(q)>-1?'':'none';});
+  document.querySelectorAll('.zenx-lac-section').forEach(function(d){if(q)d.open=true;});
+ });
+ var ex=document.getElementById('zenx-lac-expand'),co=document.getElementById('zenx-lac-collapse');
+ if(ex)ex.addEventListener('click',function(){document.querySelectorAll('.zenx-lac-section').forEach(function(d){d.open=true;});});
+ if(co)co.addEventListener('click',function(){document.querySelectorAll('.zenx-lac-section').forEach(function(d){d.open=false;});});
+ var form=document.querySelector('#settings form'),warn=document.getElementById('zenx-lac-unsaved');
+ if(form&&warn){form.addEventListener('input',function(){warn.classList.add('show');});
+  form.addEventListener('submit',function(){warn.classList.remove('show');});
+  window.addEventListener('beforeunload',function(e){if(warn.classList.contains('show')){e.preventDefault();e.returnValue='';}});}
+ var as=document.getElementById('zenx-lac-audit-search');
+ if(as)as.addEventListener('input',function(){var q=as.value.toLowerCase();
+  document.querySelectorAll('.zenx-lac-audit-row').forEach(function(r){r.style.display=r.textContent.toLowerCase().indexOf(q)>-1?'':'none';});});
+})();
+</script>
 </body>
 </html>

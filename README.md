@@ -23,6 +23,7 @@ disable them if you want this module to be the only impersonation path.
 
 ## Changelog
 
+- v1.0.4 (2026-12-21): admin tabs Launch/Settings/Audit Log, sectioned settings, search, sticky save, dark/light. Layout only.
 - v1.0.3 (2026-12-18): single session banner — Zen Cart core's duplicate
   "Currently shopping for ..." header message is suppressed while the
   plugin banner (with Exit) shows. Order attribution via `emp_admin_id`
@@ -31,7 +32,7 @@ disable them if you want this module to be the only impersonation path.
 
 ## Install / upgrade
 Copy `ZenxLoginAsCustomer` into `zc_plugins/` (so the plugin lives at
-`zc_plugins/ZenxLoginAsCustomer/v1.0.3/`), then Admin > Modules > Plugin
+`zc_plugins/ZenxLoginAsCustomer/v1.0.4/`), then Admin > Modules > Plugin
 Manager > Install (or Upgrade). Default: Superuser profile (1) only;
 adjust the allow-listed profiles and time boxes in
 Customers > zenX Login as Customer settings.
