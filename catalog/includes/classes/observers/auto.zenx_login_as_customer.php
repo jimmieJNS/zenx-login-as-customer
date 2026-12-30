@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /** Banner, expiry and sensitive-page guard for zenX Login as Customer sessions. */
 class zcObserverZenxLoginAsCustomer extends base
 {

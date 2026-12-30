@@ -1,4 +1,5 @@
 <?php
+if (!defined('IS_ADMIN_FLAG') && PHP_SAPI !== 'cli') { die('Illegal Access'); }
 /** zenX Login as Customer catalog endpoint: POST redeem / POST end only. */
 $zco_notifier->notify('NOTIFY_HEADER_START_ZENX_LOGIN_AS_CUSTOMER');
 require DIR_WS_MODULES . zen_get_module_directory('require_languages.php');
