@@ -32,7 +32,7 @@ disable them if you want this module to be the only impersonation path.
 
 ## Install / upgrade
 Copy `ZenxLoginAsCustomer` into `zc_plugins/` (so the plugin lives at
-`zc_plugins/ZenxLoginAsCustomer/v1.0.4/`), then Admin > Modules > Plugin
+`zc_plugins/ZenxLoginAsCustomer/v1.0.5/`), then Admin > Modules > Plugin
 Manager > Install (or Upgrade). Default: Superuser profile (1) only;
 adjust the allow-listed profiles and time boxes in
 Customers > zenX Login as Customer settings.
@@ -51,3 +51,7 @@ None. No external calls, no tracking.
 
 ## License
 GPL-2.0-or-later. See LICENSE.
+
+## Compatibility and changelog
+
+- **v1.0.5 (2026-12-23):** Zen Cart **2.0.0 through 2.2.3**, PHP 8.0 or later (Zen Cart 2.2.x itself requires PHP 8.2+). Installer compatibility for Zen Cart 2.0.0/2.0.1 (ScriptedInstallHelpers arrived in 2.0.1 and the configuration-group signature changed in 2.1.0). Customer lookup no longer requires the customers.activation_required column (Zen Cart 2.2.x) or COWOA_account (guest-checkout add-on); both are used when present. No settings or data changes.

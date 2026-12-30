@@ -109,12 +109,38 @@ class ZenxLoginAsCustomerManager
         ];
     }
 
+    /** customers.activation_required arrived in Zen Cart 2.2.x and
+     *  COWOA_account only exists with a guest-checkout add-on, so both
+     *  columns are optional: select 0 when absent. */
+    private static function customerColumn(string $column): string
+    {
+        static $cache = [];
+        if (!isset($cache[$column])) {
+            global $db;
+            $table = defined('TABLE_CUSTOMERS') ? TABLE_CUSTOMERS
+                : (defined('DB_PREFIX') ? (string)DB_PREFIX : '') . 'customers';
+            $r = $db->Execute("SELECT COUNT(*) AS c FROM information_schema.COLUMNS"
+                . " WHERE TABLE_SCHEMA = DATABASE() AND TABLE_NAME = '"
+                . $db->prepare_input($table) . "' AND COLUMN_NAME = '"
+                . $db->prepare_input($column) . "'");
+            $cache[$column] = ((int)$r->fields['c'] > 0);
+        }
+        return $cache[$column] ? $column : '0 AS ' . $column;
+    }
+
+    private static function customerColumns(): string
+    {
+        return 'customers_id, customers_firstname, customers_lastname,'
+            . ' customers_email_address, customers_authorization, '
+            . self::customerColumn('activation_required') . ', '
+            . self::customerColumn('COWOA_account');
+    }
+
     public static function customer(int $customersId): ?array
     {
         global $db;
         if ($customersId <= 0) return null;
-        $r = $db->Execute("SELECT customers_id, customers_firstname, customers_lastname,"
-            . " customers_email_address, customers_authorization, activation_required, COWOA_account"
+        $r = $db->Execute("SELECT " . self::customerColumns()
             . " FROM " . TABLE_CUSTOMERS . " WHERE customers_id = " . $customersId . " LIMIT 1");
         if ($r->EOF) return null;
         return $r->fields;
@@ -134,7 +160,10 @@ class ZenxLoginAsCustomerManager
     {
         global $db;
         $limit = max(1, min(100, $limit));
-        $where = "customers_email_address <> '' AND COWOA_account = 0";
+        $where = "customers_email_address <> ''";
+        if (self::customerColumn('COWOA_account') === 'COWOA_account') {
+            $where .= " AND COWOA_account = 0";
+        }
         $q = trim($q);
         if ($q !== '') {
             if (ctype_digit($q)) {
@@ -146,8 +175,7 @@ class ZenxLoginAsCustomerManager
                     . " OR customers_email_address LIKE '" . $like . "')";
             }
         }
-        $r = $db->Execute("SELECT customers_id, customers_firstname, customers_lastname,"
-            . " customers_email_address, customers_authorization, activation_required, COWOA_account"
+        $r = $db->Execute("SELECT " . self::customerColumns()
             . " FROM " . TABLE_CUSTOMERS . " WHERE " . $where
             . " ORDER BY customers_lastname, customers_firstname, customers_id LIMIT " . $limit);
         $rows = [];

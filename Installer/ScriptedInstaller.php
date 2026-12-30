@@ -3,6 +3,44 @@ use Zencart\PluginSupport\ScriptedInstaller as ScriptedInstallBase;
 
 class ScriptedInstaller extends ScriptedInstallBase
 {
+
+    /** ScriptedInstallHelpers (addConfigurationKey/deleteConfigurationKeys)
+     *  arrived in Zen Cart 2.0.1; on 2.0.0 do the same work directly. */
+    private function zenxAddConfigurationKey(string $key, array $properties): void
+    {
+        if (method_exists($this, 'addConfigurationKey')) {
+            $this->addConfigurationKey($key, $properties);
+            return;
+        }
+        global $db;
+        $configTable = defined('TABLE_CONFIGURATION') ? TABLE_CONFIGURATION
+            : (defined('DB_PREFIX') ? (string)DB_PREFIX : '') . 'configuration';
+        $exists = $db->Execute("SELECT configuration_id FROM " . $configTable
+            . " WHERE configuration_key = '" . $db->prepare_input($key) . "' LIMIT 1");
+        if (!$exists->EOF) return;
+        $data = ['configuration_key' => $key, 'date_added' => 'now()'];
+        foreach (['configuration_title', 'configuration_value', 'configuration_description',
+                  'configuration_group_id', 'sort_order', 'use_function', 'set_function',
+                  'val_function'] as $field) {
+            if (isset($properties[$field])) $data[$field] = $properties[$field];
+        }
+        zen_db_perform($configTable, $data);
+    }
+
+    private function zenxDeleteConfigurationKeys(array $keys): void
+    {
+        if (method_exists($this, 'deleteConfigurationKeys')) {
+            $this->deleteConfigurationKeys($keys);
+            return;
+        }
+        if (empty($keys)) return;
+        global $db;
+        $configTable = defined('TABLE_CONFIGURATION') ? TABLE_CONFIGURATION
+            : (defined('DB_PREFIX') ? (string)DB_PREFIX : '') . 'configuration';
+        $list = implode("','", array_map(static fn ($v) => $db->prepare_input((string)$v), $keys));
+        $db->Execute("DELETE FROM " . $configTable
+            . " WHERE configuration_key IN ('" . $list . "')");
+    }
     public static function settingDefs()
     {
         return [
@@ -118,7 +156,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         }
         $sort = 10;
         foreach (self::settingDefs() as $key => [$title, $default]) {
-            $this->addConfigurationKey($key, [
+            $this->zenxAddConfigurationKey($key, [
                 'configuration_title' => $title,
                 'configuration_value' => $default,
                 'configuration_description' => 'Managed on Customers > Login as Customer.',
@@ -155,7 +193,7 @@ class ScriptedInstaller extends ScriptedInstallBase
         zen_deregister_admin_pages(['toolsZenxLoginAsCustomer', 'customersZenxLoginAsCustomer', 'toolsJnsLoginAsCustomer', 'customersJnsLoginAsCustomer']);
         global $db;
         $db->Execute("DELETE FROM " . TABLE_ADMIN_PAGES_TO_PROFILES . " WHERE page_key IN ('customersZenxLoginAsCustomer', 'customersJnsLoginAsCustomer', 'toolsJnsLoginAsCustomer')");
-        $this->deleteConfigurationKeys(array_keys(self::settingDefs()));
+        $this->zenxDeleteConfigurationKeys(array_keys(self::settingDefs()));
         parent::executeUninstall();
     }
 }
